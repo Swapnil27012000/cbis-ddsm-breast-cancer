@@ -88,7 +88,8 @@ def run_preprocessing_pipeline(
         cv2.imwrite(os.path.join(dirs["contrast"], base_name), contrast)
 
         # 6. Sharpening (Unsharp Mask)
-        sharpened = apply_unsharp_mask(contrast, amount=1.0)
+        sharpened_f = apply_unsharp_mask(contrast, amount=1.0)
+        sharpened = np.clip(sharpened_f * 255.0, 0, 255).astype(np.uint8)
         cv2.imwrite(os.path.join(dirs["sharpened"], base_name), sharpened)
 
         # 7. Final dataset classification buckets

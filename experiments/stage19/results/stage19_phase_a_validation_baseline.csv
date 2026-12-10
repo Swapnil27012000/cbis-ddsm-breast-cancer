@@ -1,0 +1,4 @@
+model_key,architecture,threshold,val_samples,accuracy,sensitivity,specificity,precision,f1_score,roc_auc,youden_j,unweighted_bce_loss,weighted_bce_loss,confusion_matrix,tp,fp,tn,fn,eval_duration_seconds,historical_val_acc,historical_val_auc,checkpoint_sha256
+resnet50,ResNet-50,0.5,542,0.75646,0.73043,0.77564,0.70588,0.71795,0.83264,0.50608,0.50129,0.60543,"[[242, 70], [62, 168]]",168,70,242,62,352.44,0.7528,0.8326,b7fdf3e2097694c9bb29aa65aebdefcd8d1875e27b3ca9669c700fdeae10a11e
+densenet121,DenseNet-121,0.5,542,0.70664,0.84348,0.60577,0.61199,0.70932,0.82138,0.44925,0.55224,0.62147,"[[189, 123], [36, 194]]",194,123,189,36,379.49,0.7066,0.8212,d53b5d6b5ef12298a5b19456910aaffac95428c6571a668a0223dd2c431c7d8d
+efficientnet_b0,EfficientNet-B0,0.5,542,0.69373,0.76522,0.64103,0.61111,0.67954,0.80757,0.40624,0.53049,0.62554,"[[200, 112], [54, 176]]",176,112,200,54,380.24,0.6937,0.8078,168cf673f433f537a0c3b847a88bf5d886740f0ce365bb5ad341d399df0a31e0
