@@ -34,7 +34,7 @@ services:
     env_file:
       - .env
     ports:
-      - "8501:8501"
+      - "8601:8501"
     volumes:
       - ./src:/app/src
       - ./data:/app/data

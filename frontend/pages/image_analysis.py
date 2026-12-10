@@ -26,64 +26,63 @@ def render_image_analysis() -> None:
     left_col, right_col = st.columns([1.15, 1.0], gap="large")
 
     with left_col:
-        st.markdown('<div class="clinical-card">', unsafe_allow_html=True)
-        st.markdown("**Upload a full-field mammographic image**")
-        uploaded = st.file_uploader(
-            "Drag and drop PNG, JPG, or TIFF mammogram files",
-            type=["png", "jpg", "jpeg", "tif", "tiff"],
-            label_visibility="collapsed",
-        )
-
-        if uploaded is not None:
-            raw_bytes = uploaded.getvalue()
-            arr = np.frombuffer(raw_bytes, dtype=np.uint8)
-            img_gray = cv2.imdecode(arr, cv2.IMREAD_GRAYSCALE)
-            if img_gray is not None:
-                st.session_state["active_image"] = img_gray
-                st.session_state["active_meta"] = {
-                    "source": "Uploaded File",
-                    "filename": uploaded.name,
-                    "size_bytes": len(raw_bytes),
-                    "sha256": compute_sha256_bytes(raw_bytes),
-                    "case_key": uploaded.name,
-                    "view": "Custom Upload",
-                    "ground_truth": "Unknown",
-                }
-            else:
-                st.error("Could not decode the uploaded image as grayscale.")
-
-        st.markdown("---")
-        st.markdown("**Or load a verified CBIS-DDSM Validation Sample**")
-        samples = load_val_sample_catalog(limit=12)
-        if samples:
-            labels = [
-                f"{s['case_key']} ({s['view']} • {s['pathology']})" for s in samples
-            ]
-            selected_idx = st.selectbox(
-                "Select CBIS-DDSM Validation Case",
-                range(len(samples)),
-                format_func=lambda i: labels[i],
+        with st.container(border=True):
+            st.markdown("**Upload a full-field mammographic image**")
+            uploaded = st.file_uploader(
+                "Drag and drop PNG, JPG, or TIFF mammogram files",
+                type=["png", "jpg", "jpeg", "tif", "tiff"],
+                label_visibility="collapsed",
             )
-            if st.button("Load Selected Validation Sample", type="secondary", use_container_width=True):
-                chosen = samples[selected_idx]
-                img_gray = cv2.imread(chosen["path"], cv2.IMREAD_GRAYSCALE)
+
+            if uploaded is not None:
+                raw_bytes = uploaded.getvalue()
+                arr = np.frombuffer(raw_bytes, dtype=np.uint8)
+                img_gray = cv2.imdecode(arr, cv2.IMREAD_GRAYSCALE)
                 if img_gray is not None:
-                    with open(chosen["path"], "rb") as f:
-                        file_bytes = f.read()
                     st.session_state["active_image"] = img_gray
                     st.session_state["active_meta"] = {
-                        "source": "CBIS-DDSM Validation Manifest",
-                        "filename": os.path.basename(chosen["path"]),
-                        "size_bytes": len(file_bytes),
-                        "sha256": compute_sha256_bytes(file_bytes),
-                        "case_key": chosen["case_key"],
-                        "view": chosen["view"],
-                        "ground_truth": chosen["pathology"],
+                        "source": "Uploaded File",
+                        "filename": uploaded.name,
+                        "size_bytes": len(raw_bytes),
+                        "sha256": compute_sha256_bytes(raw_bytes),
+                        "case_key": uploaded.name,
+                        "view": "Custom Upload",
+                        "ground_truth": "Unknown",
                     }
-                    st.rerun()
-        else:
-            st.info("Validation sample manifest not found on disk; use file upload above.")
-        st.markdown("</div>", unsafe_allow_html=True)
+                else:
+                    st.error("Could not decode the uploaded image as grayscale.")
+
+            st.markdown("---")
+            st.markdown("**Or load a verified CBIS-DDSM Validation Sample**")
+            samples = load_val_sample_catalog(limit=12)
+            if samples:
+                labels = [
+                    f"{s['case_key']} ({s['view']} • {s['pathology']})" for s in samples
+                ]
+                selected_idx = st.selectbox(
+                    "Select CBIS-DDSM Validation Case",
+                    range(len(samples)),
+                    format_func=lambda i: labels[i],
+                )
+                if st.button("Load Selected Validation Sample", type="secondary", width="stretch"):
+                    chosen = samples[selected_idx]
+                    img_gray = cv2.imread(chosen["path"], cv2.IMREAD_GRAYSCALE)
+                    if img_gray is not None:
+                        with open(chosen["path"], "rb") as f:
+                            file_bytes = f.read()
+                        st.session_state["active_image"] = img_gray
+                        st.session_state["active_meta"] = {
+                            "source": "CBIS-DDSM Validation Manifest",
+                            "filename": os.path.basename(chosen["path"]),
+                            "size_bytes": len(file_bytes),
+                            "sha256": compute_sha256_bytes(file_bytes),
+                            "case_key": chosen["case_key"],
+                            "view": chosen["view"],
+                            "ground_truth": chosen["pathology"],
+                        }
+                        st.rerun()
+            else:
+                st.info("Validation sample manifest not found on disk; use file upload above.")
 
         # Compatibility summary card
         st.markdown(
@@ -118,7 +117,7 @@ def render_image_analysis() -> None:
 
         if img is not None:
             st.markdown('<div class="viewport-frame">', unsafe_allow_html=True)
-            st.image(img, caption=f"{meta.get('case_key', 'Mammogram')} — Native Resolution", use_container_width=True, clamp=True)
+            st.image(img, caption=f"{meta.get('case_key', 'Mammogram')} — Native Resolution", width="stretch", clamp=True)
             st.markdown("</div>", unsafe_allow_html=True)
 
             h, w = img.shape[:2]
@@ -141,13 +140,13 @@ def render_image_analysis() -> None:
 
             b1, b2 = st.columns(2)
             with b1:
-                if st.button("Discard Image", type="secondary", use_container_width=True):
+                if st.button("Discard Image", type="secondary", width="stretch"):
                     st.session_state.pop("active_image", None)
                     st.session_state.pop("active_meta", None)
                     st.session_state.pop("last_inference", None)
                     st.rerun()
             with b2:
-                if st.button("Continue to Preprocessing →", type="primary", use_container_width=True):
+                if st.button("Continue to Preprocessing →", type="primary", width="stretch"):
                     st.session_state["nav_page"] = "Preprocessing"
                     st.rerun()
         else:

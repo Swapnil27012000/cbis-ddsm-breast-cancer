@@ -10,6 +10,7 @@ import cv2
 import numpy as np
 import pandas as pd
 from skimage.metrics import peak_signal_noise_ratio, structural_similarity
+# pyrefly: ignore[missing-import]
 import streamlit as st
 import torch
 
@@ -167,7 +168,16 @@ def apply_visual_filters(
     unsharp_amount: float = 1.0,
 ) -> Dict[str, Any]:
     """Apply interactive visual preprocessing filters (for exploration only) and compute image metrics."""
-    out = img_gray.copy()
+    # Downscale oversized (>1024px) scans for responsive interactive preview & SSIM
+    h, w = img_gray.shape[:2]
+    max_dim = max(h, w)
+    if max_dim > 1024:
+        scale = 1024.0 / max_dim
+        base_img = cv2.resize(img_gray, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+    else:
+        base_img = img_gray
+
+    out = base_img.copy()
 
     if denoise_method == "Median":
         k = kernel_size if kernel_size % 2 == 1 else kernel_size + 1
@@ -186,19 +196,20 @@ def apply_visual_filters(
         blurred = cv2.GaussianBlur(out, (3, 3), 1.0)
         out = cv2.addWeighted(out, 1.0 + float(unsharp_amount), blurred, -float(unsharp_amount), 0)
 
-    # Compute Shannon entropy and PSNR/SSIM relative to original
+    # Compute Shannon entropy and PSNR/SSIM relative to baseline preview
     hist = np.bincount(out.ravel(), minlength=256).astype(np.float64)
     probs = hist[hist > 0] / hist.sum()
     entropy = float(-np.sum(probs * np.log2(probs)))
 
-    if np.array_equal(img_gray, out):
+    if np.array_equal(base_img, out):
         psnr_val = float("inf")
         ssim_val = 1.0
     else:
-        psnr_val = float(peak_signal_noise_ratio(img_gray, out, data_range=255))
-        ssim_val = float(structural_similarity(img_gray, out, data_range=255))
+        psnr_val = float(peak_signal_noise_ratio(base_img, out, data_range=255))
+        ssim_val = float(structural_similarity(base_img, out, data_range=255))
 
     return {
+        "base_image": base_img,
         "image": out,
         "entropy": entropy,
         "psnr": psnr_val,

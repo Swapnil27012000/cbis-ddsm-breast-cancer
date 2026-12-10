@@ -27,8 +27,10 @@ breast-cancer-detection-ai-model-project/
 │   ├── evaluation/          # ROC curves, confusion matrices, Grad-CAM visualization
 │   └── utils/               # Structured logging, safe I/O, reproducibility
 ├── models/                  # Checkpoints (best_model.pt), exported ONNX weights, logs
-├── experiments/             # Structured ablation and hyperparameter runs
+├── experiments/             # Structured ablation and hyperparameter runs (incl. Stage 19)
+├── frontend/                # Streamlit Clinical Precision AI prototype (4-page UI)
 ├── results/                 # Metrics (metrics.csv), reports, and confusion matrix plots
+├── PROJECT_FLOWCHART.md     # Compact Mermaid flowcharts for presentation & poster
 └── tests/                   # Automated unit test suite
 ```
 
@@ -566,6 +568,61 @@ docker compose run --rm cbis-ddsm-ai pytest tests/test_stage14_baseline_cnn.py -
 - **Metadata** (`data/metadata/stage14/`): `stage14_baseline_cnn_config.json`, `stage14_dataset_loader_audit.csv`, `stage14_epoch_history.csv`, `stage14_validation_metrics.csv`, `stage14_test_metrics.csv`, `stage14_baseline_cnn_report.md`.
 - **Checkpoints** (`models/stage14_baseline_cnn/`): `baseline_cnn_best.pt`, `baseline_cnn_final.pt`.
 - **Results & Visualizations** (`results/stage14_baseline_cnn/`): `confusion_matrix_test.png`, `roc_curve_test.png`, `training_curves.png`, `test_metrics_summary.json`.
+
+---
+
+## 🔬 Stages 15–16: Transfer Learning Backbones (4 GB VRAM)
+
+All pretrained ImageNet-1K backbones are adapted to single-channel grayscale mammograms ($256 \times 256$, `cv2.INTER_AREA`, $\mu = 0.3154, \sigma = 0.3012$) via **channel weight averaging** ($W_{\text{gray}} = \frac{1}{3}(W_R + W_G + W_B)$), avoiding 3× input VRAM overhead. Training uses `BCEWithLogitsLoss(pos_weight=1.447)`, `AdamW` ($\eta = 10^{-4}, \lambda = 10^{-4}$), `ReduceLROnPlateau`, AMP FP16, and gradient accumulation (`batch_size=8, accum_steps=2`) on an NVIDIA GeForce RTX 2050 (4 GB VRAM).
+
+- **Stage 15 — ResNet-50** (`src/models/stage15_resnet50.py`, `src/training/stage15_trainer.py`): 23,503,809 parameters; best checkpoint at Epoch 4 (`models/stage15_resnet50/resnet50_best.pt`).
+- **Stage 16 — DenseNet-121 & EfficientNet-B0** (`src/models/stage16_densenet.py`, `src/models/stage16_efficientnet.py`, `src/training/stage16_trainer.py`):
+  - **DenseNet-121:** 6,948,609 parameters; best-loss checkpoint at Epoch 3 (`models/stage16_densenet121/densenet121_best_loss.pt`).
+  - **EfficientNet-B0:** 4,008,253 parameters; best-loss checkpoint at Epoch 2 (`models/stage16_efficientnet_b0/efficientnet_b0_best_loss.pt`).
+
+---
+
+## 📊 Stages 17–18: Frozen Test Benchmark & Final Research Synthesis
+
+Evaluated once on the untouched, patient-isolated Stage 13 test manifest (**$N = 644$ records across 318 patients**, threshold $\tau = 0.50$, IEEE FP32) via `src/evaluation/stage17_evaluator.py`:
+
+| Model | Parameters | Accuracy | Sensitivity | Specificity | Precision | F1-Score | ROC-AUC | Unw. BCE |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Baseline CNN** | 421,601 | 59.32% | 72.37% | 50.65% | 49.34% | 58.68% | 0.6670 | 0.67292 |
+| **ResNet-50** | 23,503,809 | **67.39%** | 63.04% | **70.28%** | **58.48%** | 60.67% | 0.7380 | 0.61925 |
+| **DenseNet-121** | 6,948,609 | 63.35% | **81.71%** | 51.16% | 52.63% | **64.02%** | **0.7479** | 0.66376 |
+| **EfficientNet-B0** | 4,008,253 | 65.06% | 75.10% | 58.40% | 54.52% | 63.18% | 0.7383 | **0.61141** |
+
+- **Statistical Significance (McNemar's Test, $k=6$, $\alpha=0.05$):** ResNet-50 ($p_{\text{Bonf}} = 0.0063$) and EfficientNet-B0 ($p_{\text{Holm}} = 0.0478$) significantly outperform Baseline CNN. Pairwise differences among the three pretrained models are non-significant ($p > 0.05$), establishing a clinical sensitivity–specificity Pareto trade-off.
+- **Outputs:** `results/stage17/` (predictions, ROC curves, confusion matrices, McNemar & subgroup CSVs) and `data/metadata/stage18/stage18_final_research_synthesis.md`.
+
+---
+
+## 🧪 Stage 19: Validation-Only Threshold Analysis & Controlled Experiments
+
+- **Phases A & B (Completed — `src/experiments/run_stage19_phase_a_b.py`):**
+  - Reproduced validation baselines ($N = 542$, $\tau = 0.50$): ResNet-50 (`75.65%` Acc, `0.8326` AUC), DenseNet-121 (`70.66%` Acc, `0.8214` AUC), EfficientNet-B0 (`69.37%` Acc, `0.8076` AUC).
+  - Swept $\tau \in [0.20, 0.80]$ (step `0.02`) on validation probabilities without touching the test set. Demonstrated $\ge 85\%$ validation sensitivity across all three backbones (e.g., ResNet-50 at $\tau=0.32$: `86.96%` sens / `58.97%` spec) and biopsy-reduction mode (DenseNet-121 at $\tau=0.72$: `86.86%` spec / `75.46%` acc).
+- **Phase C (Incomplete Pilot):** `experiments/stage19/phase_c/` contains the 6-run LR/weight-decay search config and 1 logged epoch of pilot `C1_DN_lr3e5_wd1e4`.
+- **Phases D–F (Not Started):** Configured in `experiments/stage19/configs/stage19_config.yaml`.
+
+---
+
+## 🖥️ Streamlit Clinical Prototype (`frontend/`)
+
+A 4-page **Clinical Precision AI** prototype built on the completed Stages 5, 13–17, and 19 (Phases A–B) artifacts:
+- **Pages:** `Dashboard` (`frontend/pages/dashboard.py`), `Image Analysis` (`frontend/pages/image_analysis.py`), `Preprocessing` (`frontend/pages/preprocessing.py`), and `Results` (`frontend/pages/results.py`).
+- **Launch via Docker** (mapped to host port `8601` to avoid Windows Hyper-V excluded port ranges):
+  ```bash
+  docker compose up streamlit
+  ```
+  Then open **`http://localhost:8601`**.
+
+---
+
+## 🗺️ Poster & Presentation Flowcharts
+- See [`PROJECT_FLOWCHART.md`](PROJECT_FLOWCHART.md) for compact general-audience and technical Mermaid flowcharts of the complete pipeline.
+
 
 
 

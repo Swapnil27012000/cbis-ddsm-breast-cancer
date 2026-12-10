@@ -50,34 +50,32 @@ def render_results() -> None:
     left_col, right_col = st.columns([1.05, 1.0], gap="large")
 
     with right_col:
-        st.markdown('<div class="clinical-card">', unsafe_allow_html=True)
-        st.markdown("**Active Model Architecture & Operating Threshold**")
+        with st.container(border=True):
+            st.markdown("**Active Model Architecture & Operating Threshold**")
 
-        model_name = st.selectbox("Select Frozen Architecture", list(MODEL_SPECS.keys()), index=0)
-        spec = MODEL_SPECS[model_name]
+            model_name = st.selectbox("Select Frozen Architecture", list(MODEL_SPECS.keys()), index=0)
+            spec = MODEL_SPECS[model_name]
 
-        mode_options = list(spec["thresholds"].keys()) + ["Custom Threshold"]
-        selected_mode = st.selectbox("Clinical Operating Mode (Stage 19 Phase B)", mode_options, index=0)
-        if selected_mode == "Custom Threshold":
-            threshold = st.slider("Decision Threshold (τ)", min_value=0.20, max_value=0.80, value=0.50, step=0.02)
-        else:
-            threshold = spec["thresholds"][selected_mode]
+            mode_options = list(spec["thresholds"].keys()) + ["Custom Threshold"]
+            selected_mode = st.selectbox("Clinical Operating Mode (Stage 19 Phase B)", mode_options, index=0)
+            if selected_mode == "Custom Threshold":
+                threshold = st.slider("Decision Threshold (τ)", min_value=0.20, max_value=0.80, value=0.50, step=0.02)
+            else:
+                threshold = spec["thresholds"][selected_mode]
 
-        st.markdown(
-            f"""
-            <div class="mono-meta" style="color:#475569; margin: 6px 0 12px 0;">
-                Params: {spec['params']} • Input: [1, 1, 256, 256] • τ = {threshold:.2f}
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+            st.markdown(
+                f"""
+                <div class="mono-meta" style="color:#475569; margin: 6px 0 12px 0;">
+                    Params: {spec['params']} • Input: [1, 1, 256, 256] • τ = {threshold:.2f}
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
-        if st.button("▶ Execute Deep Learning Inference", type="primary", use_container_width=True):
-            with st.spinner(f"Running {model_name} FP32 inference..."):
-                res = run_single_inference(model_name, img, threshold)
-                st.session_state["last_inference"] = res
-
-        st.markdown("</div>", unsafe_allow_html=True)
+            if st.button("▶ Execute Deep Learning Inference", type="primary", width="stretch"):
+                with st.spinner(f"Running {model_name} FP32 inference..."):
+                    res = run_single_inference(model_name, img, threshold)
+                    st.session_state["last_inference"] = res
 
         # Prediction Readout Card
         res = st.session_state.get("last_inference")
@@ -154,12 +152,12 @@ def render_results() -> None:
         st.markdown("**Model Input Viewport (`256 × 256` Stage 5 Baseline)**")
         st.markdown('<div class="viewport-frame">', unsafe_allow_html=True)
         if res:
-            st.image(res["preview_256"], caption=f"{meta.get('case_key', 'Scan')} • Tensor [1, 1, 256, 256]", use_container_width=True, clamp=True)
+            st.image(res["preview_256"], caption=f"{meta.get('case_key', 'Scan')} • Tensor [1, 1, 256, 256]", width="stretch", clamp=True)
         else:
-            st.image(img, caption=f"{meta.get('case_key', 'Scan')} • Ready for 256×256 resize", use_container_width=True, clamp=True)
+            st.image(img, caption=f"{meta.get('case_key', 'Scan')} • Ready for 256×256 resize", width="stretch", clamp=True)
         st.markdown("</div>", unsafe_allow_html=True)
 
-        if st.button("← Analyze Another Image", type="secondary", use_container_width=True):
+        if st.button("← Analyze Another Image", type="secondary", width="stretch"):
             st.session_state["nav_page"] = "Image Analysis"
             st.rerun()
 
@@ -169,19 +167,13 @@ def render_results() -> None:
         with t1:
             df17 = load_stage17_comparison()
             if df17 is not None:
-                st.dataframe(
-                    df17[["architecture", "parameters", "accuracy", "sensitivity", "specificity", "f1_score", "roc_auc"]],
-                    use_container_width=True,
-                    hide_index=True,
-                )
+                cols17 = ["architecture", "parameters", "accuracy", "sensitivity", "specificity", "f1_score", "roc_auc"]
+                st.markdown(df17[cols17].to_html(index=False, classes="clinical-table", border=0), unsafe_allow_html=True)
             roc_path = project_path("results/stage17/stage17_1_comparative_roc_curves.png")
             if os.path.exists(roc_path):
-                st.image(roc_path, caption="Stage 17.1 Comparative ROC Curves (N=644 Frozen Test)", use_container_width=True)
+                st.image(roc_path, caption="Stage 17.1 Comparative ROC Curves (N=644 Frozen Test)", width="stretch")
         with t2:
             df19 = load_stage19_summary()
             if df19 is not None:
-                st.dataframe(
-                    df19[["architecture", "roc_auc", "f1_opt_tau", "f1_opt_f1", "youden_j_opt_tau", "youden_j_opt_spec", "sens_85_tau", "sens_85_sens", "sens_85_spec"]],
-                    use_container_width=True,
-                    hide_index=True,
-                )
+                cols19 = ["architecture", "roc_auc", "f1_opt_tau", "f1_opt_f1", "youden_j_opt_tau", "youden_j_opt_spec", "sens_85_tau", "sens_85_sens", "sens_85_spec"]
+                st.markdown(df19[cols19].to_html(index=False, classes="clinical-table", border=0), unsafe_allow_html=True)

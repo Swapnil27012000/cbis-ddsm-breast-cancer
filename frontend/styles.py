@@ -141,21 +141,82 @@ def inject_clinical_css() -> None:
 
         /* Primary button refinement */
         .stButton > button[kind="primary"] {
-            background-color: var(--accent-blue);
-            border: 1px solid var(--accent-blue);
+            background-color: #0F172A;
+            border: 1px solid #0F172A;
             color: #FFFFFF;
-            border-radius: 0.25rem;
+            border-radius: 0.375rem;
             font-weight: 500;
         }
         .stButton > button[kind="primary"]:hover {
-            background-color: var(--accent-blue-dark);
-            border-color: var(--accent-blue-dark);
+            background-color: #1E293B;
+            border-color: #1E293B;
         }
         .stButton > button[kind="secondary"] {
             background-color: #FFFFFF;
             border: 1px solid var(--border-strong);
             color: var(--text-primary);
-            border-radius: 0.25rem;
+            border-radius: 0.375rem;
+        }
+        .stButton > button[kind="secondary"]:hover {
+            background-color: #F8FAFC;
+            border-color: #94A3B8;
+        }
+
+        /* Card icon badge */
+        .card-icon-box {
+            width: 38px;
+            height: 38px;
+            border-radius: 0.375rem;
+            background: #F8FAFC;
+            border: 1px solid #E2E8F0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            color: #0F172A;
+            margin-bottom: 14px;
+        }
+
+        .dash-footer-bar {
+            border-top: 1px solid #E2E8F0;
+            margin-top: 1.75rem;
+            padding-top: 0.9rem;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            font-size: 12px;
+            color: #475569;
+        }
+
+        /* Clinical HTML data tables (avoids pyarrow dependency) */
+        .clinical-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            font-variant-numeric: tabular-nums;
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 0.375rem;
+            margin-bottom: 1rem;
+        }
+        .clinical-table th {
+            background: #F8FAFC;
+            color: #64748B;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            text-align: left;
+            padding: 10px 12px;
+            border-bottom: 1px solid #E2E8F0;
+        }
+        .clinical-table td {
+            padding: 9px 12px;
+            border-bottom: 1px solid #F1F5F9;
+            color: #0F172A;
+        }
+        .clinical-table tr:hover td {
+            background: #F8FAFC;
         }
 
         h1, h2, h3 {
