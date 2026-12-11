@@ -10,10 +10,10 @@ _PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if _PROJECT_ROOT not in sys.path:
     sys.path.insert(0, _PROJECT_ROOT)
 
-from frontend.pages.dashboard import render_dashboard
-from frontend.pages.image_analysis import render_image_analysis
-from frontend.pages.preprocessing import render_preprocessing
-from frontend.pages.results import render_results
+from frontend.views.dashboard import render_dashboard
+from frontend.views.image_analysis import render_image_analysis
+from frontend.views.preprocessing import render_preprocessing
+from frontend.views.results import render_results
 from frontend.styles import inject_clinical_css
 
 st.set_page_config(
@@ -33,12 +33,9 @@ if "nav_page" not in st.session_state:
 with st.sidebar:
     st.markdown(
         """
-        <div style="padding-bottom: 0.75rem; border-bottom: 1px solid #E2E8F0; margin-bottom: 1rem;">
-            <div style="font-size: 13px; font-weight: 700; color: #0F172A; letter-spacing: 0.02em;">
-                MSC IT CLINICAL AI
-            </div>
-            <div style="font-size: 12px; color: #64748B;">
-                CBIS-DDSM Mammography Lab
+        <div style="padding-bottom: 0.75rem; border-bottom: 1px solid #E2E8F0; margin-bottom: 0.75rem;">
+            <div style="font-size: 18px; font-weight: 700; color: #0F172A; letter-spacing: 0.02em;">
+                Clinical AI System
             </div>
         </div>
         """,
@@ -52,15 +49,38 @@ with st.sidebar:
         st.session_state["nav_page"] = "Image Analysis"
         st.rerun()
 
-    st.markdown("<div style='height: 0.75rem;'></div>", unsafe_allow_html=True)
-    selected_page = st.radio(
-        "DIAGNOSTIC RAIL",
-        PAGES,
-        index=PAGES.index(st.session_state["nav_page"]),
+    st.markdown("<div style='height: 0.5rem;'></div>", unsafe_allow_html=True)
+    page_items = [
+        ("Dashboard", "dashboard", ":material/grid_view:"),
+        ("Image Analysis", "image_analysis", ":material/image_search:"),
+        ("Preprocessing", "preprocessing", ":material/tune:"),
+        ("Results", "results", ":material/bar_chart:"),
+    ]
+    active_slug = dict((p, s) for p, s, _ in page_items)[st.session_state["nav_page"]]
+    st.markdown(
+        f"""
+        <style>
+        [data-testid="stSidebar"] div.st-key-nav_{active_slug} button {{
+            background-color: #DBEAFE !important;
+            color: #1D4ED8 !important;
+            border: 1px solid #BFDBFE !important;
+            border-left: 3px solid #2563EB !important;
+            font-weight: 600 !important;
+            justify-content: flex-start !important;
+        }}
+        [data-testid="stSidebar"] div.st-key-nav_{active_slug} button p,
+        [data-testid="stSidebar"] div.st-key-nav_{active_slug} button span {{
+            color: #1D4ED8 !important;
+        }}
+        </style>
+        """,
+        unsafe_allow_html=True,
     )
-    if selected_page != st.session_state["nav_page"]:
-        st.session_state["nav_page"] = selected_page
-        st.rerun()
+    for p_name, slug, icon_name in page_items:
+        if st.button(p_name, icon=icon_name, key=f"nav_{slug}", width="stretch"):
+            if st.session_state["nav_page"] != p_name:
+                st.session_state["nav_page"] = p_name
+                st.rerun()
 
     st.markdown("---")
     cuda_ok = torch.cuda.is_available()
@@ -78,20 +98,22 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
-# Top utility bar (mirrors Stitch header)
+# Top utility bar (unified single-row Stitch header)
 active_case = st.session_state.get("active_meta", {}).get("case_key", "No Active Case")
-top_l, top_r = st.columns([4, 1.3], vertical_alignment="center")
+top_l, top_r = st.columns([4.4, 1.1], vertical_alignment="center")
 with top_l:
     st.markdown(
         f"""
-        <div class="clinical-topbar" style="margin-bottom:0;">
-            <div>
+        <div class="clinical-topbar">
+            <div style="display:flex; align-items:center; gap:14px; white-space:nowrap; overflow:hidden;">
+                <span style="display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:0.3rem; background:#0F172A; color:#FFFFFF; font-size:13px; font-weight:700;">✦</span>
                 <strong style="color:#0F172A; font-size:14px;">CBIS-DDSM Clinical AI CADe/x</strong>
-                <span style="color:#64748B; font-size:12px; margin-left:14px;">
-                    Diagnostic Protocol &nbsp;|&nbsp; Model Specs (Stage 15–17) &nbsp;|&nbsp; Active Case: <code>{active_case}</code>
+                <span style="color:#CBD5E1;">|</span>
+                <span style="color:#64748B; font-size:12px;">
+                    Diagnostic Protocol &nbsp;•&nbsp; Model Specs (Stage 15–17) &nbsp;•&nbsp; Active: <code>{active_case}</code>
                 </span>
             </div>
-            <div>
+            <div style="flex-shrink:0;">
                 <span class="chip chip-ok">• System Operational</span>
             </div>
         </div>

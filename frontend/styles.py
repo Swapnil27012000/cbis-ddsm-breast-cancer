@@ -40,6 +40,17 @@ def inject_clinical_css() -> None:
             background-color: var(--bg-canvas);
         }
 
+        /* Hide default Streamlit Deploy / Toolbar header and tighten top padding */
+        [data-testid="stHeader"],
+        [data-testid="stToolbar"],
+        [data-testid="stDecoration"] {
+            display: none !important;
+        }
+        [data-testid="stMainBlockContainer"],
+        .block-container {
+            padding-top: 1.15rem !important;
+        }
+
         /* Tabular numerals for clinical metrics */
         .tnum, [data-testid="stMetricValue"] {
             font-variant-numeric: tabular-nums;
@@ -55,6 +66,34 @@ def inject_clinical_css() -> None:
         [data-testid="stSidebar"] {
             background-color: var(--bg-surface);
             border-right: 1px solid var(--border-hairline);
+        }
+        [data-testid="stSidebarNav"] {
+            display: none !important;
+        }
+        /* Clean nav rail buttons in sidebar (targets .st-key-nav_* wrappers) */
+        [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
+            gap: 0.35rem !important;
+        }
+        [data-testid="stSidebar"] [class*="st-key-nav_"] button {
+            background-color: transparent !important;
+            color: #475569 !important;
+            border: 1px solid transparent !important;
+            border-radius: 0.375rem !important;
+            font-weight: 500 !important;
+            display: flex !important;
+            justify-content: flex-start !important;
+            text-align: left !important;
+            padding: 0.5rem 0.75rem !important;
+            box-shadow: none !important;
+        }
+        [data-testid="stSidebar"] [class*="st-key-nav_"] button > div {
+            justify-content: flex-start !important;
+            text-align: left !important;
+            width: 100% !important;
+        }
+        [data-testid="stSidebar"] [class*="st-key-nav_"] button:hover {
+            background-color: #F8FAFC !important;
+            color: #0F172A !important;
         }
 
         /* Hairline card container */
@@ -78,13 +117,14 @@ def inject_clinical_css() -> None:
             background: var(--bg-surface);
             border: 1px solid var(--border-hairline);
             border-radius: 0.5rem;
-            padding: 0.65rem 1rem;
-            margin-bottom: 1.25rem;
+            padding: 0.55rem 1rem;
+            margin-bottom: 0;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 0.5rem;
+            flex-wrap: nowrap;
+            gap: 0.75rem;
+            min-height: 44px;
         }
 
         /* Diagnostic chips */

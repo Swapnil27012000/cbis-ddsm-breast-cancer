@@ -116,9 +116,8 @@ def render_image_analysis() -> None:
         )
 
         if img is not None:
-            st.markdown('<div class="viewport-frame">', unsafe_allow_html=True)
-            st.image(img, caption=f"{meta.get('case_key', 'Mammogram')} — Native Resolution", width="stretch", clamp=True)
-            st.markdown("</div>", unsafe_allow_html=True)
+            with st.container(border=True):
+                st.image(img, caption=f"{meta.get('case_key', 'Mammogram')} — Native Resolution", width="stretch", clamp=True)
 
             h, w = img.shape[:2]
             c_a, c_b = st.columns(2)

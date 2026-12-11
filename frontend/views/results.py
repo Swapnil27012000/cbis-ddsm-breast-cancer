@@ -150,12 +150,11 @@ def render_results() -> None:
 
     with left_col:
         st.markdown("**Model Input Viewport (`256 × 256` Stage 5 Baseline)**")
-        st.markdown('<div class="viewport-frame">', unsafe_allow_html=True)
-        if res:
-            st.image(res["preview_256"], caption=f"{meta.get('case_key', 'Scan')} • Tensor [1, 1, 256, 256]", width="stretch", clamp=True)
-        else:
-            st.image(img, caption=f"{meta.get('case_key', 'Scan')} • Ready for 256×256 resize", width="stretch", clamp=True)
-        st.markdown("</div>", unsafe_allow_html=True)
+        with st.container(border=True):
+            if res:
+                st.image(res["preview_256"], caption=f"{meta.get('case_key', 'Scan')} • Tensor [1, 1, 256, 256]", width="stretch", clamp=True)
+            else:
+                st.image(img, caption=f"{meta.get('case_key', 'Scan')} • Ready for 256×256 resize", width="stretch", clamp=True)
 
         if st.button("← Analyze Another Image", type="secondary", width="stretch"):
             st.session_state["nav_page"] = "Image Analysis"

@@ -611,7 +611,7 @@ Evaluated once on the untouched, patient-isolated Stage 13 test manifest (**$N =
 ## 🖥️ Streamlit Clinical Prototype (`frontend/`)
 
 A 4-page **Clinical Precision AI** prototype built on the completed Stages 5, 13–17, and 19 (Phases A–B) artifacts:
-- **Pages:** `Dashboard` (`frontend/pages/dashboard.py`), `Image Analysis` (`frontend/pages/image_analysis.py`), `Preprocessing` (`frontend/pages/preprocessing.py`), and `Results` (`frontend/pages/results.py`).
+- **Pages:** `Dashboard` (`frontend/views/dashboard.py`), `Image Analysis` (`frontend/views/image_analysis.py`), `Preprocessing` (`frontend/views/preprocessing.py`), and `Results` (`frontend/views/results.py`).
 - **Launch via Docker** (mapped to host port `8601` to avoid Windows Hyper-V excluded port ranges):
   ```bash
   docker compose up streamlit
