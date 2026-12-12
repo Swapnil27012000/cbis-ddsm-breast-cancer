@@ -63,6 +63,18 @@ def render_results() -> None:
             else:
                 threshold = spec["thresholds"][selected_mode]
 
+            is_raw_upload = meta.get("source") == "Uploaded File"
+            apply_stage5 = st.checkbox(
+                "Apply Stage 5 Baseline Preprocessing (Breast Crop + p1–p99 Norm)",
+                value=is_raw_upload,
+                help="Recommended for raw/uncropped uploads. Leave unchecked for pre-processed CBIS-DDSM *_baseline.png scans.",
+            )
+            adapt_external = st.checkbox(
+                "External Dataset Intensity Adaptation (Per-Image Z-Score)",
+                value=is_raw_upload,
+                help="Normalizes using this image's own mean/std instead of CBIS-DDSM film stats (0.3154 ± 0.3012). Prevents negative-activation collapse on digital/FFDM scans (e.g., INbreast, VinDr).",
+            )
+
             st.markdown(
                 f"""
                 <div class="mono-meta" style="color:#475569; margin: 6px 0 12px 0;">
@@ -74,12 +86,23 @@ def render_results() -> None:
 
             if st.button("▶ Execute Deep Learning Inference", type="primary", width="stretch"):
                 with st.spinner(f"Running {model_name} FP32 inference..."):
-                    res = run_single_inference(model_name, img, threshold)
+                    res = run_single_inference(
+                        model_name,
+                        img,
+                        threshold,
+                        apply_stage5=apply_stage5,
+                        adapt_external_intensity=adapt_external,
+                    )
                     st.session_state["last_inference"] = res
 
         # Prediction Readout Card
         res = st.session_state.get("last_inference")
-        if res and res["model_name"] == model_name:
+        if (
+            res
+            and res["model_name"] == model_name
+            and res.get("apply_stage5", False) == apply_stage5
+            and res.get("adapt_external_intensity", False) == adapt_external
+        ):
             # Re-evaluate threshold dynamically if slider changed
             pred_class = 1 if res["probability"] >= threshold else 0
             pred_label = "MALIGNANT" if pred_class == 1 else "BENIGN"
@@ -151,8 +174,28 @@ def render_results() -> None:
     with left_col:
         st.markdown("**Model Input Viewport (`256 × 256` Stage 5 Baseline)**")
         with st.container(border=True):
-            if res:
+            cache_valid = (
+                res
+                and res.get("apply_stage5", False) == apply_stage5
+                and res.get("adapt_external_intensity", False) == adapt_external
+            )
+            if cache_valid:
                 st.image(res["preview_256"], caption=f"{meta.get('case_key', 'Scan')} • Tensor [1, 1, 256, 256]", width="stretch", clamp=True)
+                if res.get("stage5_info"):
+                    s5 = res["stage5_info"]
+                    st.caption(f"Stage 5: {s5['notes']} | p1={s5['p_low']:.1f}, p99={s5['p_high']:.1f}")
+                if res.get("intensity_stats"):
+                    ist = res["intensity_stats"]
+                    st.caption(
+                        f"Intensity: img={ist['img_mean']:.3f}±{ist['img_std']:.3f} "
+                        f"(CBIS-DDSM ref: 0.315±0.301) → tensor={ist['tensor_mean']:+.2f}±{ist['tensor_std']:.2f}"
+                    )
+                    if abs(ist["img_mean"] - 0.3154) > 0.12:
+                        st.warning(
+                            "**Domain Shift Detected:** This scan's intensity distribution differs significantly from "
+                            "CBIS-DDSM digitized film (`0.315 ± 0.301`). Frozen CBIS-DDSM weights are not calibrated for "
+                            "external FFDM datasets (e.g., INbreast/VinDr) without domain-specific fine-tuning."
+                        )
             else:
                 st.image(img, caption=f"{meta.get('case_key', 'Scan')} • Ready for 256×256 resize", width="stretch", clamp=True)
 

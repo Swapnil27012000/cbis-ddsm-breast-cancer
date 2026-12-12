@@ -121,26 +121,54 @@ with top_l:
         unsafe_allow_html=True,
     )
 with top_r:
+    if st.button("Export Audit Report", key="btn_export_audit_report", width="stretch"):
+        st.session_state["show_audit_dialog"] = True
+
+
+@st.dialog("Exported PDF Preview • Print / Download PDF", width="large")
+def _render_audit_report_dialog() -> None:
     import json
-    last_inf = st.session_state.get("last_inference")
-    report_payload = json.dumps(
-        {
-            "project": "CBIS-DDSM Breast Cancer Detection (Research Prototype)",
-            "active_case": st.session_state.get("active_meta", {}),
-            "last_inference": {
-                k: v for k, v in last_inf.items() if k != "preview_256"
-            } if last_inf else None,
-        },
-        indent=2,
-        default=str,
+    from frontend.report_generator import (
+        build_audit_report_dict,
+        generate_audit_report_pdf,
+        render_audit_report_html,
     )
-    st.download_button(
-        "Export Audit Report",
-        data=report_payload,
-        file_name="cbis_ddsm_case_audit.json",
-        mime="application/json",
-        width="stretch",
+
+    report_dict = build_audit_report_dict(
+        st.session_state.get("active_meta"),
+        st.session_state.get("last_inference"),
     )
+    case_key = (report_dict.get("active_case") or {}).get("case_key", "case")
+    safe_key = "".join(c if c.isalnum() or c in "-_" else "_" for c in str(case_key))
+    pdf_bytes = generate_audit_report_pdf(report_dict)
+    json_str = json.dumps(report_dict, indent=2, default=str)
+
+    act_l, act_json, act_pdf = st.columns([2.6, 1.0, 1.2], vertical_alignment="center")
+    with act_l:
+        st.caption("Diagnostic Audit Report • A4 Vector PDF & JSON Export")
+    with act_json:
+        st.download_button(
+            "Download JSON",
+            data=json_str,
+            file_name=f"cbis_ddsm_audit_{safe_key}.json",
+            mime="application/json",
+            width="stretch",
+        )
+    with act_pdf:
+        st.download_button(
+            "Download PDF",
+            data=pdf_bytes,
+            file_name=f"cbis_ddsm_audit_{safe_key}.pdf",
+            mime="application/pdf",
+            type="primary",
+            width="stretch",
+        )
+
+    st.markdown(render_audit_report_html(report_dict), unsafe_allow_html=True)
+
+
+if st.session_state.pop("show_audit_dialog", False):
+    _render_audit_report_dialog()
 st.markdown("<div style='height:0.75rem;'></div>", unsafe_allow_html=True)
 
 # Route to selected page

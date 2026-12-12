@@ -28,6 +28,11 @@ from src.models.baseline_cnn import get_baseline_cnn
 from src.models.stage15_resnet50 import get_stage15_resnet50
 from src.models.stage16_densenet import get_stage16_densenet121
 from src.models.stage16_efficientnet import get_stage16_efficientnet_b0
+from src.preprocessing.baseline_preprocessing import (
+    detect_breast_region_conservative,
+    load_baseline_config,
+    normalize_intensity_robust,
+)
 
 MODEL_SPECS: Dict[str, Dict[str, Any]] = {
     "ResNet-50": {
@@ -148,13 +153,64 @@ def load_val_sample_catalog(limit: int = 12) -> List[Dict[str, Any]]:
     return samples
 
 
-def preprocess_for_inference(img_gray: np.ndarray) -> Tuple[torch.Tensor, np.ndarray]:
-    """Apply exact Stage 14/15/16 inference preprocessing: 256x256 INTER_AREA + z-score."""
-    resized = cv2.resize(img_gray, (256, 256), interpolation=cv2.INTER_AREA)
+def apply_stage5_baseline(img_gray: np.ndarray) -> Tuple[np.ndarray, Dict[str, Any]]:
+    """Apply Stage 5 conservative breast-region cropping and p1–p99 normalization."""
+    cfg = load_baseline_config()
+    bbox, area_ratio, crop_applied, status, notes = detect_breast_region_conservative(img_gray, cfg)
+    if crop_applied:
+        x, y, w, h = bbox
+        cropped = img_gray[y : y + h, x : x + w]
+    else:
+        cropped = img_gray
+
+    norm_cfg = cfg.get("normalization", {})
+    p_low_pct = float(norm_cfg.get("lower_percentile", 1.0))
+    p_high_pct = float(norm_cfg.get("upper_percentile", 99.0))
+    norm_f32, p_low, p_high = normalize_intensity_robust(cropped, p_low_pct, p_high_pct)
+    baseline_u8 = np.clip(np.round(norm_f32 * 255.0), 0, 255).astype(np.uint8)
+
+    info = {
+        "crop_applied": crop_applied,
+        "bbox": bbox,
+        "area_ratio": area_ratio,
+        "status": status,
+        "notes": notes,
+        "p_low": p_low,
+        "p_high": p_high,
+        "output_shape": list(baseline_u8.shape),
+    }
+    return baseline_u8, info
+
+
+def preprocess_for_inference(
+    img_gray: np.ndarray,
+    apply_stage5: bool = False,
+    adapt_external_intensity: bool = False,
+) -> Tuple[torch.Tensor, np.ndarray, Optional[Dict[str, Any]], Dict[str, float]]:
+    """Apply Stage 14/15/16 inference preprocessing with optional Stage 5 crop/norm and external intensity adaptation."""
+    stage5_info = None
+    src_img = img_gray
+    if apply_stage5:
+        src_img, stage5_info = apply_stage5_baseline(img_gray)
+
+    resized = cv2.resize(src_img, (256, 256), interpolation=cv2.INTER_AREA)
     img_float = resized.astype(np.float32) / 255.0
-    img_norm = (img_float - TRAIN_MEAN_DEFAULT) / TRAIN_STD_DEFAULT
+    img_mean = float(np.mean(img_float))
+    img_std = float(np.std(img_float))
+
+    if adapt_external_intensity:
+        img_norm = (img_float - img_mean) / max(img_std, 1e-6)
+    else:
+        img_norm = (img_float - TRAIN_MEAN_DEFAULT) / TRAIN_STD_DEFAULT
+
+    intensity_stats = {
+        "img_mean": img_mean,
+        "img_std": img_std,
+        "tensor_mean": float(np.mean(img_norm)),
+        "tensor_std": float(np.std(img_norm)),
+    }
     tensor = torch.from_numpy(img_norm).unsqueeze(0).unsqueeze(0).float()
-    return tensor, resized
+    return tensor, resized, stage5_info, intensity_stats
 
 
 def apply_visual_filters(
@@ -238,10 +294,20 @@ def load_frozen_model(model_name: str) -> Tuple[torch.nn.Module, torch.device, D
     return model, device, meta
 
 
-def run_single_inference(model_name: str, img_gray: np.ndarray, threshold: float) -> Dict[str, Any]:
+def run_single_inference(
+    model_name: str,
+    img_gray: np.ndarray,
+    threshold: float,
+    apply_stage5: bool = False,
+    adapt_external_intensity: bool = False,
+) -> Dict[str, Any]:
     """Run deterministic FP32 inference on a single grayscale mammogram."""
     model, device, ckpt_meta = load_frozen_model(model_name)
-    tensor, preview_256 = preprocess_for_inference(img_gray)
+    tensor, preview_256, stage5_info, intensity_stats = preprocess_for_inference(
+        img_gray,
+        apply_stage5=apply_stage5,
+        adapt_external_intensity=adapt_external_intensity,
+    )
 
     t0 = time.time()
     with torch.no_grad():
@@ -263,4 +329,8 @@ def run_single_inference(model_name: str, img_gray: np.ndarray, threshold: float
         "latency_ms": latency_ms,
         "preview_256": preview_256,
         "ckpt_epoch": ckpt_meta.get("epoch"),
+        "apply_stage5": apply_stage5,
+        "adapt_external_intensity": adapt_external_intensity,
+        "stage5_info": stage5_info,
+        "intensity_stats": intensity_stats,
     }
