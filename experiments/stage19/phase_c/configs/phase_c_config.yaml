@@ -1,0 +1,109 @@
+# ==============================================================================
+# CBIS-DDSM Stage 19.2 — Phase C Hyperparameter Search Configuration
+# ==============================================================================
+# Focus: Learning Rate (LR) and Weight Decay (WD) Regularization Search
+# Hardware Budget: NVIDIA GeForce RTX 2050 (4 GB VRAM)
+# Guardrails: Zero test set exposure; Training set only for backprop;
+#             Validation set strictly for early stopping and model selection.
+# ==============================================================================
+
+phase: "Phase_C"
+stage: 19
+seed: 42
+
+primary_objective:
+  metric: "val_loss"
+  direction: "minimize"
+  loss_type: "BCEWithLogitsLoss"
+  pos_weight: 1.446995  # 1324 benign / 915 malignant
+  rationale: "Penalizes false negatives 1.45x more heavily than false positives; strictly defined prior to training."
+  tie_breaker_metric: "val_roc_auc"  # Used only if val_loss difference <= 0.005
+
+guardrail_metrics:
+  - "val_accuracy"
+  - "val_sensitivity"
+  - "val_specificity"
+  - "val_precision"
+  - "val_f1"
+  - "val_roc_auc"
+
+training_standards:
+  image_size: [256, 256]
+  batch_size: 8
+  accum_steps: 2
+  effective_batch_size: 16
+  max_epochs: 15
+  early_stopping_patience: 5
+  scheduler:
+    type: "ReduceLROnPlateau"
+    mode: "min"
+    factor: 0.5
+    patience: 2
+    min_lr: 1.0e-6
+  use_amp: true            # Mixed precision for training only
+  validation_eval_mode: "FP32"  # Strict full-precision FP32 for all validation checkpoints
+
+paths:
+  train_manifest: "data/metadata/stage13/classification_train_manifest.csv"
+  val_manifest: "data/metadata/stage13/classification_val_manifest.csv"
+  checkpoints_dir: "experiments/stage19/phase_c/checkpoints"
+  logs_dir: "experiments/stage19/phase_c/logs"
+  results_dir: "experiments/stage19/phase_c/results"
+
+initialization:
+  densenet121:
+    pretrained_weights: "DenseNet121_Weights.IMAGENET1K_V1"
+    first_conv: "features.conv0 (Conv2d(1, 64, kernel_size=7, stride=2, padding=3, bias=False))"
+    channel_adaptation: "W_gray = mean(W_rgb, dim=1, keepdim=True)"
+    classifier_head: "Dropout(0.3) -> Linear(1024, 1)"
+    head_init: "Kaiming uniform (a=1.0), bias zero"
+  resnet50:
+    pretrained_weights: "ResNet50_Weights.DEFAULT"
+    first_conv: "conv1 (Conv2d(1, 64, kernel_size=7, stride=2, padding=3, bias=False))"
+    channel_adaptation: "W_gray = mean(W_rgb, dim=1, keepdim=True)"
+    classifier_head: "Dropout(0.3) -> Linear(2048, 1)"
+    head_init: "Kaiming uniform (a=1.0), bias zero"
+
+runs:
+  # Run C1 is the MANDATORY PILOT RUN
+  - run_id: "C1_DN_lr3e5_wd1e4"
+    is_pilot: true
+    model_architecture: "densenet121"
+    learning_rate: 3.0e-5
+    weight_decay: 1.0e-4
+    description: "DenseNet-121 with conservative learning rate to test stable backbone adaptation."
+
+  - run_id: "C2_DN_lr1e4_wd1e3"
+    is_pilot: false
+    model_architecture: "densenet121"
+    learning_rate: 1.0e-4
+    weight_decay: 1.0e-3
+    description: "DenseNet-121 with 10x stronger L2 regularization against training set memorization."
+
+  - run_id: "C3_DN_lr3e4_wd1e4"
+    is_pilot: false
+    model_architecture: "densenet121"
+    learning_rate: 3.0e-4
+    weight_decay: 1.0e-4
+    description: "DenseNet-121 with higher learning rate for fast feature convergence."
+
+  - run_id: "C4_RN_lr3e5_wd1e4"
+    is_pilot: false
+    model_architecture: "resnet50"
+    learning_rate: 3.0e-5
+    weight_decay: 1.0e-4
+    description: "ResNet-50 with conservative learning rate to prevent early loss divergence beyond Epoch 4."
+
+  - run_id: "C5_RN_lr1e4_wd1e3"
+    is_pilot: false
+    model_architecture: "resnet50"
+    learning_rate: 1.0e-4
+    weight_decay: 1.0e-3
+    description: "ResNet-50 with 10x stronger L2 weight decay to regularize 23.5M parameters."
+
+  - run_id: "C6_RN_lr3e5_wd1e3"
+    is_pilot: false
+    model_architecture: "resnet50"
+    learning_rate: 3.0e-5
+    weight_decay: 1.0e-3
+    description: "ResNet-50 with combined conservative LR and strong regularization."

@@ -16,6 +16,7 @@ services:
       - ./models:/app/models
       - ./experiments:/app/experiments
       - ./results:/app/results
+      - ./frontend:/app/frontend
     deploy:
       resources:
         reservations:
@@ -24,3 +25,29 @@ services:
               count: all
               capabilities: [gpu]
     command: ["python", "-m", "src.training.train"]
+
+  streamlit:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cbis_ddsm_streamlit_ui
+    env_file:
+      - .env
+    ports:
+      - "8601:8501"
+    volumes:
+      - ./src:/app/src
+      - ./data:/app/data
+      - ./config:/app/config
+      - ./models:/app/models
+      - ./experiments:/app/experiments
+      - ./results:/app/results
+      - ./frontend:/app/frontend
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    command: ["streamlit", "run", "frontend/app.py", "--server.address=0.0.0.0", "--server.port=8501"]

@@ -1,0 +1,2 @@
+epoch,train_loss,val_loss,val_accuracy,val_sensitivity,val_specificity,val_precision,val_f1,val_roc_auc,epoch_duration_seconds,lr
+1,0.79843,0.71445,0.68081,0.66087,0.69551,0.61538,0.63732,0.74509,791.3,3e-05

@@ -87,3 +87,227 @@ full_dataset_pipeline:
   checkpoint_frequency: 20
   require_confirmation: true
 
+stage4_quality_control:
+  # Intensity & Blank Image Thresholds
+  near_blank_std_threshold: 2.0               # Standard deviation < 2.0 indicates an almost completely flat image
+  near_blank_nonzero_ratio_threshold: 0.005   # Less than 0.5% active pixels in cropped lesions flagged as near-blank
+  foreground_threshold: 15                    # Intensity > 15 separates breast tissue from digital scanner black background
+  maximum_saturation_ratio: 0.20              # > 20% of pixels pegged at 255 indicates severe overexposure/saturation
+
+  # Dimension Limits
+  minimum_width: 30                           # Minimum acceptable width for cropped lesion patches (px)
+  minimum_height: 30                          # Minimum acceptable height for cropped lesion patches (px)
+  full_minimum_width: 1000                    # Minimum expected width for high-resolution full mammograms (px)
+  full_minimum_height: 1000                   # Minimum expected height for high-resolution full mammograms (px)
+
+  # ROI Mask Metrics
+  roi_binary_like_tolerance: 0.05             # Allowed edge transition pixel ratio for binary-like classification
+  roi_min_area_ratio: 0.00005                 # Minimum expected lesion area ratio relative to full image
+  roi_max_area_ratio: 0.65                    # Lesion area > 65% of entire image flagged as suspicious
+
+  # Duplicate & Near-Duplicate Detection
+  perceptual_hash_similarity_threshold: 4     # Hamming distance <= 4 on 64-bit dHash flags near-duplicates
+  dhash_size: 8                               # 8x8 difference hash representation
+
+  # Visualization Contact Sheets
+  max_contact_sheet_images: 12                # Maximum number of flagged images displayed per contact sheet
+
+baseline:
+  enabled: true
+  pilot_mode: false                           # Full dataset execution enabled
+  pilot_sample_count: 16                      # (Applicable only when pilot_mode is true)
+
+  normalization:
+    method: "percentile"                      # Robust percentile intensity normalization
+    lower_percentile: 1.0                     # Values <= p1 map to 0.0
+    upper_percentile: 99.0                    # Values >= p99 map to 1.0
+
+  breast_region:
+    enabled: true
+    crop_margin_ratio: 0.05                   # Conservative 5% safety margin around detected breast bounding box
+    threshold_method: "otsu_conservative"     # Non-destructive threshold on non-zero pixels
+    min_foreground_area_ratio: 0.05           # Minimum plausible breast foreground area ratio
+    max_foreground_area_ratio: 0.98           # Maximum plausible breast foreground area ratio
+
+  validation:
+    max_foreground_loss_ratio: 0.02           # Ensure no aggressive breast tissue loss occurs
+    min_foreground_area_ratio: 0.05
+
+  performance:
+    num_workers: 4                            # Concurrent threads for I/O and processing
+    png_compression_level: 1                  # Fast lossless PNG compression (100% bit-exact lossless)
+    io_buffer_size: 1048576                   # 1MB buffer for fast I/O hashing
+
+contrast_enhancement:
+  enabled: true
+  pilot_mode: true
+  pilot_sample_count: 16
+  methods:
+    - baseline
+    - histogram_equalization
+    - clahe
+  clahe:
+    clip_limit: 2.0
+    tile_grid_size:
+      width: 8
+      height: 8
+  performance:
+    num_workers: 4
+    png_compression_level: 1
+    io_buffer_size: 1048576
+
+sharpening:
+  enabled: true
+  pilot_mode: true
+  pilot_sample_count: 16
+  methods:
+    - none
+    - unsharp_mask
+  unsharp_mask:
+    sigma: 1.0
+    amount: 1.0
+    threshold: 0
+  edge_analysis:
+    sobel_ksize: 3
+    strong_edge_threshold: 25.5
+  saturation:
+    near_zero_threshold: 0.01
+    near_one_threshold: 0.99
+  performance:
+    num_workers: 4
+    png_compression_level: 1
+    io_buffer_size: 1048576
+
+stage8:
+  master_seed: 42
+  pilot:
+    enabled: true
+    num_cases: 16
+  noise:
+    gaussian:
+      mean: 0.0
+      sigma: 0.03
+    salt_pepper:
+      amount: 0.01
+      salt_vs_pepper: 0.5
+    speckle:
+      sigma: 0.05
+    poisson:
+      peak: 30
+    mixed_poisson_gaussian:
+      poisson_peak: 30
+      gaussian_mean: 0.0
+      gaussian_sigma: 0.02
+  performance:
+    num_workers: 4
+    png_compression_level: 1
+    io_buffer_size: 1048576
+
+stage9:
+  pilot:
+    enabled: true
+    num_cases: 16
+  methods:
+    median:
+      kernel_size: 3
+    gaussian:
+      kernel_size: 5
+      sigma: 1.0
+    wiener:
+      window_size: 5
+    bilateral:
+      diameter: 5
+      sigma_color: 0.1
+      sigma_space: 5.0
+    non_local_means:
+      patch_size: 5
+      patch_distance: 6
+      h: 0.05
+    anscombe_wiener:
+      scale: 255.0
+      wiener_window_size: 5
+      sigma: 1.0
+    adaptive_median:
+      min_window: 3
+      max_window: 7
+    kuan:
+      window_size: 5
+      noise_var: 0.04
+      damping: 1.0
+stage10:
+  metrics:
+    ssim:
+      data_range: 1.0
+      win_size: 7
+    psnr:
+      data_range: 1.0
+    entropy:
+      num_bins: 256
+    gradient:
+      sobel_ksize: 3
+    cnr:
+      definition: "standard"
+      dilation_radius: 15
+      air_threshold: 0.02
+    foreground:
+      enabled: true
+      threshold: 0.02
+  performance:
+    num_workers: 4
+
+stage11:
+  comparison:
+    output_directory: "results/preprocessing/comparison"
+    metadata_directory: "data/metadata/stage11"
+    representative_cases:
+      - "P_00004_1_LEFT_CC"
+      - "P_00009_1_RIGHT_MLO"
+      - "P_00007_1_LEFT_CC"
+      - "P_00299_1_LEFT_MLO"
+    display:
+      colormap: "gray"
+      vmin: 0
+      vmax: 255
+      preserve_dimensions: true
+    difference_maps:
+      colormap: "inferno"
+      vmin: 0
+      vmax: 120
+      comparisons:
+        - "clean_vs_noisy"
+        - "clean_vs_denoised"
+        - "noisy_vs_denoised"
+    detail_crops:
+      P_00004_1_LEFT_CC:
+        ymin: 2100
+        ymax: 2700
+        xmin: 1200
+        xmax: 1800
+      P_00009_1_RIGHT_MLO:
+        ymin: 2200
+        ymax: 2800
+        xmin: 800
+        xmax: 1400
+      P_00007_1_LEFT_CC:
+        ymin: 2000
+        ymax: 2600
+        xmin: 1100
+        xmax: 1700
+      P_00299_1_LEFT_MLO:
+        ymin: 2500
+        ymax: 3100
+        xmin: 1400
+        xmax: 2000
+    metrics_visualization:
+      metrics:
+        - "psnr"
+        - "ssim"
+        - "mse"
+      comparisons:
+        - "by_denoising_method"
+        - "by_noise_type"
+        - "method_by_noise_heatmap"
+        - "whole_vs_foreground"
+        - "comparison_c_filtering_magnitude"
+      cnr_policy: "exclude_if_missing_or_unaligned_nan"
+

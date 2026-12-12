@@ -1,0 +1,208 @@
+# ==============================================================================
+# Stage 19: Controlled Accuracy Improvement Experiments Configuration
+# CBIS-DDSM Breast Cancer Pathology Classification Pipeline
+# ==============================================================================
+
+stage_metadata:
+  stage_id: 19
+  stage_name: "Controlled Accuracy Improvement Experiments"
+  version: "1.0.0"
+  author: "Antigravity Research Agent"
+  date: "2026-10-22"
+  description: >
+    Methodologically rigorous, patient-isolated, validation-driven experimental
+    framework to evaluate model tuning, decision threshold selection, clinical
+    augmentation, resolution scaling, and controlled preprocessing alternatives.
+
+# ------------------------------------------------------------------------------
+# Preserved References and Immutability Directives (Rules 1-4)
+# ------------------------------------------------------------------------------
+immutability_guards:
+  preserve_existing_checkpoints: true
+  preserve_stage13_manifests: true
+  preserve_stage17_predictions: true
+  preserve_stage18_reports: true
+  forbid_training_on_val_or_test: true
+  forbid_test_set_model_selection: true
+  enforce_patient_isolation: true
+
+reference_test_baselines:
+  resnet50:
+    accuracy: 0.6739
+    sensitivity: 0.6304
+    specificity: 0.7028
+    precision: 0.5848
+    f1_score: 0.6067
+    roc_auc: 0.7380
+    checkpoint_path: "models/stage15_resnet50/resnet50_best.pt"
+  densenet121:
+    accuracy: 0.6335
+    sensitivity: 0.8171
+    specificity: 0.5116
+    precision: 0.5263
+    f1_score: 0.6402
+    roc_auc: 0.7479
+    checkpoint_path: "models/stage16_densenet121/densenet121_best_loss.pt"
+  efficientnet_b0:
+    accuracy: 0.6506
+    sensitivity: 0.7510
+    specificity: 0.5840
+    precision: 0.5452
+    f1_score: 0.6318
+    roc_auc: 0.7383
+    checkpoint_path: "models/stage16_efficientnet_b0/efficientnet_b0_best_loss.pt"
+
+# ------------------------------------------------------------------------------
+# Directory and Path Configuration (Rule 5)
+# ------------------------------------------------------------------------------
+paths:
+  manifest_dir: "data/metadata/stage13"
+  train_manifest: "data/metadata/stage13/classification_train_manifest.csv"
+  val_manifest: "data/metadata/stage13/classification_val_manifest.csv"
+  test_manifest: "data/metadata/stage13/classification_test_manifest.csv"
+  quarantine_manifest: "data/metadata/stage13/quarantined_conflict_manifest.csv"
+  experiment_root: "experiments/stage19"
+  checkpoints_dir: "experiments/stage19/checkpoints"
+  logs_dir: "experiments/stage19/logs"
+  results_dir: "experiments/stage19/results"
+  figures_dir: "experiments/stage19/results/figures"
+
+# ------------------------------------------------------------------------------
+# Hardware Budget and Memory Safety (Rule 8: 4 GB VRAM Ceiling)
+# ------------------------------------------------------------------------------
+hardware:
+  vram_budget_mb: 4096
+  target_gpu: "NVIDIA RTX 2050 (4 GB Laptop)"
+  use_amp: true
+  empty_cache_frequency: 10
+  num_workers: 2
+  pin_memory: true
+  gradient_accumulation_steps: 2
+  safe_batch_sizes:
+    res_256: 8
+    res_384: 6
+    res_512: 4
+
+# ------------------------------------------------------------------------------
+# Label and Loss Configuration (Rule 6)
+# ------------------------------------------------------------------------------
+dataset:
+  label_mapping:
+    0: "BENIGN"
+    1: "MALIGNANT"
+  class_balance:
+    train_benign: 1324
+    train_malignant: 915
+    pos_weight: 1.446995 # 1324.0 / 915.0
+  normalization:
+    mean: 0.3154
+    std: 0.3012
+
+# ------------------------------------------------------------------------------
+# Experiment Sequence Configuration (A through F)
+# ------------------------------------------------------------------------------
+experiment_phases:
+  # Phase A: Reproduce validation-only baseline
+  phase_a_validation_baseline:
+    enabled: true
+    default_threshold: 0.50
+    models_to_evaluate:
+      - "resnet50"
+      - "densenet121"
+      - "efficientnet_b0"
+
+  # Phase B: Validation threshold tuning (no retraining)
+  phase_b_threshold_tuning:
+    enabled: true
+    threshold_range:
+      start: 0.20
+      end: 0.80
+      step: 0.02
+    optimization_criteria:
+      - "max_f1"
+      - "max_youden_j" # sensitivity + specificity - 1
+      - "balanced_accuracy"
+      - "high_sensitivity_85" # sensitivity >= 0.85 with maximal specificity
+
+  # Phase C: Learning rate and weight decay search
+  phase_c_hyperparameter_search:
+    enabled: true
+    target_models:
+      - "densenet121"
+      - "efficientnet_b0"
+      - "resnet50"
+    learning_rates:
+      - 3.0e-5
+      - 1.0e-4
+      - 3.0e-4
+    weight_decays:
+      - 1.0e-5
+      - 1.0e-4
+      - 1.0e-3
+    epochs: 15
+    patience: 5
+    lr_scheduler: "ReduceLROnPlateau"
+    scheduler_factor: 0.5
+    scheduler_patience: 2
+    random_seeds:
+      - 42
+      - 1337
+
+  # Phase D: Conservative clinical augmentation
+  phase_d_clinical_augmentation:
+    enabled: true
+    augmentation_recipes:
+      baseline:
+        horizontal_flip_p: 0.5
+        vertical_flip_p: 0.0 # Non-physiological for CC/MLO views
+        rotation_degrees: 0
+        scale_range: null
+        brightness_jitter: 0.0
+        contrast_jitter: 0.0
+      conservative_clinical:
+        horizontal_flip_p: 0.5
+        vertical_flip_p: 0.0
+        rotation_degrees: 7 # Mild patient positioning tolerance (+/- 7 deg)
+        scale_range: [0.95, 1.05]
+        brightness_jitter: 0.05
+        contrast_jitter: 0.05
+      moderate_clinical:
+        horizontal_flip_p: 0.5
+        vertical_flip_p: 0.0
+        rotation_degrees: 10
+        scale_range: [0.92, 1.08]
+        brightness_jitter: 0.08
+        contrast_jitter: 0.08
+
+  # Phase E: Input resolution scaling (memory permitting)
+  phase_e_resolution_scaling:
+    enabled: true
+    resolutions:
+      - size: [256, 256]
+        batch_size: 8
+        accum_steps: 2
+      - size: [384, 384]
+        batch_size: 6
+        accum_steps: 3
+      - size: [512, 512]
+        batch_size: 4
+        accum_steps: 4
+
+  # Phase F: Controlled preprocessing comparison
+  phase_f_preprocessing_comparison:
+    enabled: true
+    candidate_strategies:
+      c1_control:
+        name: "Stage 5 Baseline Control"
+        description: "1-99th percentile normalization, zero artificial filtering"
+      c2_clahe:
+        name: "CLAHE Contrast Enhancement"
+        clip_limit: 2.0
+        tile_grid_size: [8, 8]
+      c3_unsharp:
+        name: "Unsharp Masking"
+        kernel_size: 3
+        strength: 1.0
+      c5_median:
+        name: "Median Denoising"
+        kernel_size: 3
